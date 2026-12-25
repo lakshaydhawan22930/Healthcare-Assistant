@@ -1,0 +1,31 @@
+{
+  "name": "meditrack",
+  "private": true,
+  "version": "0.1.0",
+  "description": "MediTrack — unified medical record & appointment platform for patients in India",
+  "workspaces": [
+    "packages/*",
+    "server",
+    "app"
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "dev:server": "npm run dev --workspace server",
+    "dev:app": "npm run start --workspace app",
+    "build:shared": "npm run build --workspace @meditrack/shared",
+    "prisma:migrate": "npm run prisma:migrate --workspace server",
+    "prisma:seed": "npm run seed --workspace server",
+    "setup": "npm install && npm run build:shared && npm run db:up && npm run prisma:migrate && npm run prisma:seed"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "overrides": {
+    "metro": "0.80.12",
+    "metro-config": "0.80.12",
+    "metro-resolver": "0.80.12",
+    "metro-runtime": "0.80.12",
+    "metro-source-map": "0.80.12"
+  }
+}

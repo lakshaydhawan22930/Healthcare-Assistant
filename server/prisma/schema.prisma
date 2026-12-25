@@ -1,0 +1,250 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  patient
+  doctor
+  admin
+}
+
+enum AppointmentStatus {
+  booked
+  completed
+  cancelled
+}
+
+enum MedicalRecordType {
+  surgery
+  hospitalization
+  vaccination
+  lab_report
+  past_illness
+}
+
+enum NotificationType {
+  appointment_booked
+  appointment_cancelled
+  summary_ready
+  prescription_added
+  interaction_alert
+}
+
+enum SummaryStatus {
+  pending
+  ready
+  failed
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  role         Role
+  email        String   @unique
+  passwordHash String
+  name         String
+  phone        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  patientProfile PatientProfile?
+  doctor         Doctor?
+  refreshTokens  RefreshToken[]
+  notifications  Notification[]
+  expoPushTokens ExpoPushToken[]
+
+  recordsAdded   MedicalRecord[] @relation("RecordAddedBy")
+}
+
+model RefreshToken {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  tokenHash String   @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model ExpoPushToken {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  token     String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model PatientProfile {
+  id                Int      @id @default(autoincrement())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            Int      @unique
+  /// Denormalized copy of User.name — kept for readability when browsing this table directly.
+  name              String   @default("")
+  /// Human-readable patient ID: ID(4)-JOIN_MONTH(2)-JOIN_YEAR(2), e.g. "0003-09-26". Built from `id` + `createdAt`.
+  code              String   @unique @default("")
+  age               Int?
+  bloodGroup        String   @default("unknown")
+  allergies         String[]
+  familyHistory     Json     @default("[]")
+  chronicConditions Json     @default("[]")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  medicalRecords MedicalRecord[]
+  medications    Medication[]
+  appointments   Appointment[]
+  prescriptions  Prescription[]
+}
+
+model Doctor {
+  id              Int      @id @default(autoincrement())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId          Int      @unique
+  /// Denormalized copy of User.name — kept for readability when browsing this table directly.
+  name            String   @default("")
+  /// Human-readable doctor ID: ID(4)-JOIN_MONTH(2)-JOIN_YEAR(2), e.g. "0005-09-26". Built from `id` + `createdAt`.
+  code            String   @unique @default("")
+  specialty       String
+  hospital        String
+  city            String
+  state           String   @default("")
+  area            String
+  rating          Float    @default(4.5)
+  consultationFee Int      @default(0)
+  bio             String?
+  verified        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  availability  DoctorAvailability[]
+  appointments  Appointment[]
+  prescriptions Prescription[]
+  medications   Medication[]
+
+  @@index([specialty])
+  @@index([city])
+}
+
+model DoctorAvailability {
+  id          Int    @id @default(autoincrement())
+  doctor      Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  doctorId    Int
+  weekday     Int // 0 = Sunday .. 6 = Saturday
+  startTime   String // "09:00"
+  endTime     String // "13:00"
+  slotMinutes Int    @default(30)
+
+  @@index([doctorId])
+}
+
+model MedicalRecord {
+  id          Int               @id @default(autoincrement())
+  patient     PatientProfile    @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patientId   Int
+  type        MedicalRecordType
+  title       String
+  details     Json              @default("{}")
+  fileUrl     String?
+  recordDate  DateTime
+  addedBy     User?             @relation("RecordAddedBy", fields: [addedByUserId], references: [id])
+  addedByUserId Int?
+  createdAt   DateTime          @default(now())
+
+  @@index([patientId])
+}
+
+model Medication {
+  id                   Int       @id @default(autoincrement())
+  patient              PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patientId            Int
+  name                 String
+  dosage               String
+  frequency            String
+  startDate            DateTime
+  endDate              DateTime?
+  isActive             Boolean   @default(true)
+  prescribedByDoctor   Doctor?   @relation(fields: [prescribedByDoctorId], references: [id])
+  prescribedByDoctorId Int?
+  createdAt            DateTime  @default(now())
+
+  @@index([patientId])
+}
+
+model Appointment {
+  id                   Int               @id @default(autoincrement())
+  patient              PatientProfile    @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patientId            Int
+  doctor               Doctor            @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  doctorId             Int
+  slotStart            DateTime
+  slotEnd              DateTime
+  status               AppointmentStatus @default(booked)
+  symptomText          String
+  suggestedSpecialties String[]
+  summary              PatientSummary?
+  prescription         Prescription?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  @@index([patientId])
+  @@index([doctorId])
+  @@index([slotStart])
+}
+
+model PatientSummary {
+  id             Int           @id @default(autoincrement())
+  appointment    Appointment   @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  appointmentId  Int           @unique
+  status         SummaryStatus @default(pending)
+  contentJson    Json?
+  contentMarkdown String?
+  redFlags       Json          @default("[]")
+  modelUsed      String?
+  error          String?
+  generatedAt    DateTime?
+  createdAt      DateTime      @default(now())
+}
+
+model Prescription {
+  id             Int            @id @default(autoincrement())
+  appointment    Appointment    @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  appointmentId  Int            @unique
+  patient        PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patientId      Int
+  doctor         Doctor         @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  doctorId       Int
+  diagnosisNotes String         @default("")
+  items          Json           @default("[]")
+  fileUrl        String?
+  createdAt      DateTime       @default(now())
+
+  @@index([patientId])
+}
+
+model Notification {
+  id        Int              @id @default(autoincrement())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  type      NotificationType
+  title     String
+  body      String
+  payload   Json             @default("{}")
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId])
+}
+
+model SpecialtyMap {
+  id        Int    @id @default(autoincrement())
+  keyword   String @unique
+  specialty String
+}

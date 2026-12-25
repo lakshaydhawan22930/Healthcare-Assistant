@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Logs
 logs
 *.log
@@ -155,3 +156,30 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+=======
+node_modules/
+dist/
+build/
+.expo/
+web-build/
+*.log
+.DS_Store
+
+# env
+.env
+.env.local
+server/.env
+app/.env
+
+# uploads (dev file storage)
+server/uploads/*
+!server/uploads/.gitkeep
+
+# prisma
+server/prisma/*.db
+
+# native
+*.keystore
+ios/
+android/
+>>>>>>> 943b6f3 (Initial commit: auth phase complete)

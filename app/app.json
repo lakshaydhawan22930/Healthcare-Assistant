@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "MediTrack",
+    "slug": "meditrack",
+    "scheme": "meditrack",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "primaryColor": "#0D6E6E",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#0D6E6E"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": { "supportsTablet": true, "bundleIdentifier": "app.meditrack.client" },
+    "android": {
+      "package": "app.meditrack.client",
+      "adaptiveIcon": { "backgroundColor": "#0D6E6E" }
+    },
+    "web": { "bundler": "metro", "output": "static" },
+    "plugins": ["expo-router", "expo-secure-store"],
+    "experiments": { "typedRoutes": true },
+    "extra": {
+      "apiUrl": "http://localhost:4000"
+    }
+  }
+}
